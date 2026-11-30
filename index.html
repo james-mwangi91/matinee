@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matinee</title>
+<meta name="description" content="Stream free, legal public-domain and Creative Commons films from the Internet Archive.">
+<meta name="theme-color" content="#0d0f14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky bar → featured film → horizontal rows per shelf; genre/search swaps rows for a grid. Modal player on top. */
+:root {
+  --bg: #0d0f14;
+  --surface: #171a22;
+  --surface-2: #222632;
+  --line: #2c3140;
+  --fg: #eef0f5;
+  --muted: #9aa1b2;
+  --accent: #f2b84b;      /* projector-lamp amber */
+  --accent-ink: #1a1305;
+  --danger: #ff7a6b;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 10px;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 15px/1.5 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+[hidden] { display: none !important; }
+img { max-width: 100%; display: block; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+
+/* ---------- top bar ---------- */
+.bar {
+  position: sticky; top: 0; z-index: 30;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--gutter-r) 10px var(--gutter-l);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  display: grid; gap: 10px;
+}
+.bar-top { display: flex; align-items: center; gap: 14px; }
+.logo {
+  font: 800 1.45rem/1 var(--font-display); letter-spacing: -0.02em;
+  background: none; border: 0; padding: 0; display: flex; align-items: center; gap: 8px;
+}
+.logo-mark { width: 26px; height: 26px; border-radius: 50%; background:
+  radial-gradient(circle at 50% 50%, var(--bg) 0 3px, transparent 3.5px),
+  conic-gradient(var(--accent) 0 40deg, var(--surface-2) 40deg 80deg, var(--accent) 80deg 160deg, var(--surface-2) 160deg 200deg, var(--accent) 200deg 280deg, var(--surface-2) 280deg 320deg, var(--accent) 320deg); }
+.search { flex: 1; min-width: 0; position: relative; max-width: 420px; margin-left: auto; }
+.search input {
+  width: 100%; padding: 9px 14px 9px 36px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); outline: none;
+}
+.search input:focus { border-color: var(--accent); }
+.search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter-r)) 0 calc(-1 * var(--gutter-l)); padding: 0 var(--gutter-r) 2px var(--gutter-l); }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 500; white-space: nowrap;
+}
+.chip:hover { color: var(--fg); border-color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---------- hero ---------- */
+.hero { position: relative; overflow: hidden; min-height: 340px; display: flex; align-items: flex-end; }
+.hero-bg { position: absolute; inset: 0; background-size: cover; background-position: center 25%; filter: blur(2px) saturate(1.1); transform: scale(1.06); opacity: .55; }
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--bg) 8%, color-mix(in srgb, var(--bg) 40%, transparent) 60%, transparent), linear-gradient(to right, var(--bg) 0%, transparent 75%); }
+.hero-inner { position: relative; z-index: 1; display: flex; gap: 24px; align-items: flex-end; padding: 56px var(--gutter-r) 28px var(--gutter-l); width: 100%; }
+.hero-poster { width: 150px; flex: none; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--radius); box-shadow: 0 18px 40px rgb(0 0 0 / .55); background: var(--surface); }
+.hero-copy { min-width: 0; max-width: 620px; }
+.eyebrow { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.hero h1 { font: 800 clamp(1.8rem, 5vw, 3.2rem)/1.05 var(--font-display); letter-spacing: -0.025em; margin: 6px 0 8px; text-wrap: balance; }
+.meta { color: var(--muted); font-size: .85rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.hero p { color: #c9cdd8; margin: 10px 0 16px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; text-decoration: none; color: var(--fg); }
+.btn svg { width: 16px; height: 16px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn:not(.btn-primary):hover { border-color: var(--muted); }
+
+/* ---------- rows ---------- */
+main { padding-block: 8px 48px; }
+.row { margin-top: 26px; }
+.row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 var(--gutter-r) 0 var(--gutter-l); }
+.row h2 { font: 700 1.2rem/1.2 var(--font-display); margin: 0; letter-spacing: -0.01em; }
+.row-more { background: none; border: 0; color: var(--muted); font-size: .85rem; padding: 4px 0; }
+.row-more:hover { color: var(--accent); }
+.scroller { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(118px, 30vw, 168px); gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 12px var(--gutter-r) 6px var(--gutter-l); scroll-padding-left: var(--gutter-l); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.card { scroll-snap-align: start; background: none; border: 0; padding: 0; text-align: left; min-width: 0; }
+.poster { position: relative; aspect-ratio: 2/3; border-radius: var(--radius); overflow: hidden; background: linear-gradient(135deg, var(--surface), var(--surface-2)); }
+.poster img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.poster .fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; text-align: center; font: 700 .95rem/1.2 var(--font-display); color: var(--muted); }
+.card:hover .poster img { transform: scale(1.05); }
+.card:hover .poster, .card:focus-visible .poster { box-shadow: 0 0 0 2px var(--accent); }
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(0 0 0 / .5); }
+.progress span { display: block; height: 100%; background: var(--accent); }
+.card-title { margin-top: 8px; font-size: .86rem; font-weight: 500; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-year { font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.skeleton .poster { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .5; } }
+
+/* ---------- grid view ---------- */
+.grid-view { padding: 22px var(--gutter-r) 0 var(--gutter-l); }
+.grid-view h2 { font: 800 1.7rem/1.1 var(--font-display); margin: 0 0 4px; letter-spacing: -0.02em; }
+.grid-sub { color: var(--muted); margin: 0 0 18px; font-size: .9rem; }
+.grid-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.select { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px 14px; }
+.load-more { display: flex; justify-content: center; margin-top: 26px; }
+.empty { color: var(--muted); padding: 30px 0; }
+
+/* ---------- modal / player ---------- */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgb(4 5 8 / .82); backdrop-filter: blur(6px); overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 16px) var(--gutter-r) calc(env(safe-area-inset-bottom, 0px) + 16px) var(--gutter-l); }
+.sheet { max-width: 980px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; position: relative; }
+.close { position: absolute; top: 10px; right: 10px; z-index: 3; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; display: grid; place-items: center; }
+.close svg { width: 18px; height: 18px; }
+.stage { position: relative; background: #000; aspect-ratio: 16/9; max-width: 100%; }
+.stage video { width: 100%; height: 100%; display: block; background: #000; }
+.stage-cover { position: absolute; inset: 0; background-size: cover; background-position: center; display: grid; place-items: center; }
+.stage-cover::before { content: ""; position: absolute; inset: 0; background: rgb(0 0 0 / .45); }
+.play-big { position: relative; width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+.play-big svg { width: 30px; height: 30px; margin-left: 4px; }
+.stage-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--muted); }
+.player-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.player-bar .label { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-right: 2px; }
+.q-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.q { padding: 5px 11px; border-radius: 7px; border: 1px solid var(--line); background: transparent; font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.q small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.q[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.q[aria-pressed="true"] small { color: var(--accent-ink); }
+.player-bar .spacer { flex: 1; }
+.player-bar a { font-size: .82rem; text-decoration: none; }
+.details { padding: 20px 18px 24px; display: grid; gap: 12px; }
+.details h2 { font: 800 clamp(1.4rem, 4vw, 2rem)/1.1 var(--font-display); margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.desc { color: #c9cdd8; max-width: 70ch; white-space: pre-line; overflow-wrap: anywhere; }
+.desc.clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: .75rem; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.source { font-size: .8rem; color: var(--muted); }
+
+footer { padding: 30px var(--gutter-r) 40px var(--gutter-l); color: var(--muted); font-size: .82rem; border-top: 1px solid var(--line); }
+footer p { max-width: 70ch; margin: 0 0 6px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; z-index: 60; font-size: .88rem; max-width: calc(100% - 32px); }
+
+@media (max-width: 560px) {
+  .hero-poster { display: none; }
+  .hero { min-height: 300px; }
+  .logo span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-top">
+    <button class="logo" id="home" aria-label="Matinee home"><i class="logo-mark" aria-hidden="true"></i><span>Matinee</span></button>
+    <form class="search" id="searchForm" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search films, actors, directors" autocomplete="off" aria-label="Search films">
+    </form>
+  </div>
+  <nav class="chips" id="chips" aria-label="Genres"></nav>
+</header>
+
+<section class="hero" id="hero" aria-label="Featured film">
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-inner">
+    <img class="hero-poster" id="heroPoster" alt="">
+    <div class="hero-copy">
+      <div class="eyebrow">Featured tonight</div>
+      <h1 id="heroTitle">Loading the reels…</h1>
+      <div class="meta" id="heroMeta"></div>
+      <p id="heroDesc"></p>
+      <div class="actions">
+        <button class="btn btn-primary" id="heroPlay" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>Play</button>
+        <button class="btn" id="heroInfo" disabled>More info</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div id="rows"></div>
+  <section class="grid-view" id="gridView" hidden>
+    <h2 id="gridTitle"></h2>
+    <p class="grid-sub" id="gridSub"></p>
+    <div class="grid-controls">
+      <label for="sort" class="grid-sub" style="margin:0">Sort by</label>
+      <select id="sort" class="select">
+        <option value="downloads desc">Most watched</option>
+        <option value="addeddate desc">Recently added</option>
+        <option value="year desc">Newest release</option>
+        <option value="year asc">Oldest release</option>
+        <option value="titleSorter asc">Title A–Z</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="load-more"><button class="btn" id="loadMore" hidden>Load more</button></div>
+  </section>
+</main>
+
+<footer>
+  <p>Matinee streams public-domain and Creative Commons films hosted by the <a href="https://archive.org/details/feature_films" target="_blank" rel="noopener">Internet Archive</a>. Every title links back to its source page with its licence.</p>
+  <p>Enjoying it? Consider <a href="https://archive.org/donate" target="_blank" rel="noopener">supporting the Archive</a>, which pays for the bandwidth.</p>
+</footer>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <button class="close" id="mClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="stage" id="stage">
+      <video id="video" controls playsinline preload="metadata" hidden></video>
+      <div class="stage-cover" id="cover"><button class="play-big" id="bigPlay" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
+      <div class="stage-msg" id="stageMsg" hidden></div>
+    </div>
+    <div class="player-bar">
+      <span class="label">Quality</span>
+      <div class="q-list" id="qList"><span class="source">Finding streams…</span></div>
+      <span class="spacer"></span>
+      <a id="srcLink" target="_blank" rel="noopener">View on archive.org ↗</a>
+    </div>
+    <div class="details">
+      <h2 id="mTitle"></h2>
+      <div class="meta" id="mMeta"></div>
+      <div class="desc clamped" id="mDesc"></div>
+      <button class="row-more" id="mDescToggle" style="justify-self:start" hidden>Read more</button>
+      <div class="tags" id="mTags"></div>
+      <div class="source" id="mLicense"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ======================== Config ======================== */
+const IA = "https://archive.org";
+// Legal, free catalogue: the Internet Archive's public-domain "feature_films" collection
+// plus classic sci-fi/horror and Creative Commons open movies.
+const BASE = '(collection:(feature_films OR SciFi_Horror OR Comedy_Films OR film_noir OR classic_cartoons OR silent_films) OR (collection:opensource_movies AND licenseurl:*creativecommons*)) AND mediatype:movies';
+const FEATURE_BASE = 'collection:(feature_films OR SciFi_Horror OR film_noir OR Comedy_Films) AND mediatype:movies';
+
+const GENRES = [
+  { id: "action",    name: "Action",      q: 'subject:(action OR "martial arts" OR war OR swashbuckler)' },
+  { id: "adventure", name: "Adventure",   q: 'subject:(adventure OR jungle OR pirate OR expedition)' },
+  { id: "comedy",    name: "Comedy",      q: 'subject:(comedy OR slapstick) OR collection:Comedy_Films' },
+  { id: "romance",   name: "Romance",     q: 'subject:(romance OR romantic OR "love story")' },
+  { id: "drama",     name: "Drama",       q: 'subject:(drama OR melodrama)' },
+  { id: "horror",    name: "Horror",      q: 'subject:(horror OR zombie OR vampire OR monster)' },
+  { id: "scifi",     name: "Sci‑Fi",      q: 'subject:("science fiction" OR sci-fi OR scifi OR "outer space") OR collection:SciFi_Horror' },
+  { id: "thriller",  name: "Thriller",    q: 'subject:(thriller OR suspense OR mystery)' },
+  { id: "crime",     name: "Crime & Noir",q: 'subject:(crime OR noir OR gangster OR detective) OR collection:film_noir' },
+  { id: "western",   name: "Western",     q: 'subject:(western OR cowboy)' },
+  { id: "animation", name: "Animation",   q: 'subject:(animation OR cartoon OR animated) OR collection:classic_cartoons' },
+  { id: "family",    name: "Family",      q: 'subject:(family OR children OR kids)' },
+  { id: "silent",    name: "Silent era",  q: 'subject:(silent) OR collection:silent_films' },
+  { id: "documentary", name: "Documentary", q: 'subject:(documentary)' },
+];
+
+const SHELVES = [
+  { title: "Continue watching", kind: "continue" },
+  { title: "Just added", q: BASE, sort: "addeddate desc" },
+  { title: "Most watched", q: FEATURE_BASE, sort: "downloads desc" },
+  { title: "Newest releases", q: BASE + " AND year:[1960 TO 2100]", sort: "year desc" },
+  { title: "Open movies · Creative Commons", q: '(creator:"Blender Foundation" OR subject:(blender "open movie")) AND mediatype:movies', sort: "downloads desc" },
+  ...["action", "adventure", "comedy", "romance", "horror", "scifi", "crime", "western", "animation", "drama"].map(id => ({ genre: id })),
+];
+
+const FIELDS = ["identifier", "title", "year", "description", "subject", "downloads", "creator", "runtime", "licenseurl"];
+
+/* ======================== Helpers ======================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const first = v => Array.isArray(v) ? v[0] : v;
+const asList = v => v == null ? [] : Array.isArray(v) ? v : String(v).split(/;\s*/);
+const plain = html => { const d = document.createElement("div"); d.innerHTML = String(first(html) ?? "").replace(/<br\s*\/?>/gi, "\n"); return (d.textContent || "").replace(/\n{3,}/g, "\n\n").trim(); };
+const thumb = id => `${IA}/services/img/${encodeURIComponent(id)}`;
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+
+const memo = new Map();
+async function getJSON(url) {
+  if (memo.has(url)) return memo.get(url);
+  const p = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  memo.set(url, p);
+  p.catch(() => memo.delete(url));
+  return p;
+}
+
+async function search(q, { sort = "downloads desc", rows = 24, page = 1 } = {}) {
+  const u = new URL(IA + "/advancedsearch.php");
+  u.searchParams.set("q", q);
+  FIELDS.forEach(f => u.searchParams.append("fl[]", f));
+  u.searchParams.append("sort[]", sort);
+  u.searchParams.set("rows", rows);
+  u.searchParams.set("page", page);
+  u.searchParams.set("output", "json");
+  const data = await getJSON(u.toString());
+  return { docs: data.response?.docs ?? [], total: data.response?.numFound ?? 0 };
+}
+
+const genreQuery = id => { const g = GENRES.find(g => g.id === id); return `(${BASE}) AND (${g.q})`; };
+
+/* ======================== Cards ======================== */
+const progress = () => store.get("matinee.progress", {});
+function card(doc) {
+  const b = document.createElement("button");
+  b.className = "card";
+  const p = progress()[doc.identifier];
+  const pct = p && p.d ? Math.min(100, (p.t / p.d) * 100) : 0;
+  b.innerHTML = `
+    <div class="poster">
+      <div class="fallback">${esc(first(doc.title))}</div>
+      <img loading="lazy" alt="" src="${thumb(doc.identifier)}" onerror="this.remove()">
+      ${pct > 1 ? `<div class="progress"><span style="width:${pct}%"></span></div>` : ""}
+    </div>
+    <div class="card-title">${esc(first(doc.title))}</div>
+    <div class="card-year">${esc(doc.year ?? "")}</div>`;
+  b.setAttribute("aria-label", `${first(doc.title)}${doc.year ? ", " + doc.year : ""}`);
+  b.addEventListener("click", () => openFilm(doc));
+  return b;
+}
+function skeletons(n) {
+  return Array.from({ length: n }, () => `<div class="card skeleton"><div class="poster"></div><div class="card-title">&nbsp;</div></div>`).join("");
+}
+
+/* ======================== Home rows ======================== */
+async function buildRows() {
+  const wrap = $("#rows");
+  wrap.innerHTML = "";
+  for (const s of SHELVES) {
+    const g = s.genre && GENRES.find(x => x.id === s.genre);
+    const title = g ? g.name : s.title;
+    const sec = document.createElement("section");
+    sec.className = "row";
+    sec.innerHTML = `<div class="row-head"><h2>${esc(title)}</h2>${g ? `<button class="row-more">See all ›</button>` : ""}</div><div class="scroller">${skeletons(8)}</div>`;
+    if (g) sec.querySelector(".row-more").onclick = () => showGenre(g.id);
+    wrap.append(sec);
+    const sc = sec.querySelector(".scroller");
+
+    if (s.kind === "continue") {
+      const items = Object.entries(progress())
+        .filter(([, v]) => v.d && v.t / v.d < 0.95)
+        .sort((a, b) => b[1].at - a[1].at).slice(0, 20)
+        .map(([identifier, v]) => ({ identifier, title: v.title, year: v.year }));
+      if (!items.length) { sec.remove(); continue; }
+      sc.innerHTML = ""; items.forEach(d => sc.append(card(d)));
+      continue;
+    }
+    const q = g ? genreQuery(g.id) : s.q;
+    search(q, { sort: g ? "downloads desc" : s.sort, rows: 20 })
+      .then(({ docs }) => {
+        if (!docs.length) { sec.remove(); return; }
+        sc.innerHTML = ""; docs.forEach(d => sc.append(card(d)));
+        if (s.sort === "downloads desc" && !g && !featured) setHero(docs);
+      })
+      .catch(() => { sc.innerHTML = `<p class="empty" style="padding-left:0">Couldn't reach the Internet Archive. Check your connection and refresh.</p>`; });
+  }
+}
+
+/* ======================== Hero ======================== */
+let featured = null;
+function setHero(docs) {
+  const pool = docs.filter(d => d.description).slice(0, 12);
+  featured = pool[Math.floor(Math.random() * pool.length)] || docs[0];
+  if (!featured) return;
+  $("#heroBg").style.backgroundImage = `url("${thumb(featured.identifier)}")`;
+  $("#heroPoster").src = thumb(featured.identifier);
+  $("#heroTitle").textContent = first(featured.title);
+  $("#heroMeta").innerHTML = metaLine(featured);
+  $("#heroDesc").textContent = plain(featured.description);
+  $("#heroPlay").disabled = $("#heroInfo").disabled = false;
+}
+function metaLine(d) {
+  const bits = [];
+  if (d.year) bits.push(esc(d.year));
+  if (d.runtime) bits.push(esc(first(d.runtime)));
+  if (d.creator) bits.push(esc(first(d.creator)));
+  if (d.downloads) bits.push(`${Number(d.downloads).toLocaleString()} views`);
+  return bits.map(b => `<span>${b}</span>`).join("");
+}
+$("#heroPlay").onclick = () => featured && openFilm(featured, true);
+$("#heroInfo").onclick = () => featured && openFilm(featured);
+
+/* ======================== Genre chips & grid ======================== */
+const chips = $("#chips");
+chips.innerHTML = `<button class="chip" data-g="" aria-pressed="true">Home</button>` +
+  GENRES.map(g => `<button class="chip" data-g="${g.id}" aria-pressed="false">${esc(g.name)}</button>`).join("");
+chips.addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  b.dataset.g ? showGenre(b.dataset.g) : showHome();
+});
+function pressChip(id) { chips.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.g === id))); }
+
+const grid = { q: "", page: 1, total: 0 };
+function showHome() {
+  pressChip(""); $("#q").value = "";
+  $("#gridView").hidden = true; $("#rows").hidden = false; $("#hero").hidden = false;
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  scrollTo({ top: 0 });
+}
+function showGenre(id) {
+  const g = GENRES.find(x => x.id === id); if (!g) return;
+  pressChip(id); $("#q").value = "";
+  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  openGrid(genreQuery(id), g.name, `${g.name} films in the public domain and under Creative Commons.`);
+}
+function openGrid(q, title, sub) {
+  $("#rows").hidden = true; $("#hero").hidden = true; $("#gridView").hidden = false;
+  $("#gridTitle").textContent = title; $("#gridSub").textContent = sub;
+  Object.assign(grid, { q, page: 1 });
+  $("#grid").innerHTML = skeletons(18);
+  loadGrid(true);
+  scrollTo({ top: 0 });
+}
+async function loadGrid(reset) {
+  const btn = $("#loadMore"); btn.disabled = true;
+  try {
+    const { docs, total } = await search(grid.q, { sort: $("#sort").value, rows: 36, page: grid.page });
+    if (reset) $("#grid").innerHTML = "";
+    grid.total = total;
+    docs.forEach(d => $("#grid").append(card(d)));
+    if (reset && !docs.length) $("#grid").innerHTML = `<p class="empty">No films matched. Try a different word or genre.</p>`;
+    $("#gridSub").textContent = $("#gridSub").textContent.replace(/ · .*$/, "") + ` · ${total.toLocaleString()} titles`;
+    btn.hidden = grid.page * 36 >= total;
+  } catch {
+    $("#grid").innerHTML = `<p class="empty">Couldn't reach the Internet Archive. Check your connection and try again.</p>`;
+  } finally { btn.disabled = false; }
+}
+$("#loadMore").onclick = () => { grid.page++; loadGrid(false); };
+$("#sort").onchange = () => { grid.page = 1; $("#grid").innerHTML = skeletons(18); loadGrid(true); };
+
+$("#searchForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const term = $("#q").value.trim(); if (!term) return showHome();
+  pressChip(null);
+  const safe = term.replace(/[":()\\]/g, " ");
+  openGrid(`(${BASE}) AND (title:(${safe}) OR creator:(${safe}) OR subject:(${safe}) OR description:(${safe}))`, `“${term}”`, "Search results");
+  $("#q").blur();
+});
+$("#home").onclick = showHome;
+
+/* ======================== Player ======================== */
+const video = $("#video");
+let current = null;          // { doc, sources, active }
+
+// Browser-playable derivatives the Archive generates, with sensible labels when height is missing.
+const FORMAT_HINTS = [
+  { re: /h\.264 hd|hd mpeg4|1080|720p/i, h: 720 },
+  { re: /^h\.264( ia)?$/i, h: 480 },
+  { re: /hires mpeg4/i, h: 480 },
+  { re: /^mpeg4$/i, h: 480 },
+  { re: /512kb mpeg4/i, h: 240 },
+  { re: /256kb mpeg4|64kb mpeg4/i, h: 144 },
+  { re: /ogg video/i, h: 360 },
+  { re: /webm/i, h: 480 },
+];
+function qualityLabel(h) {
+  if (h >= 1000) return "1080p"; if (h >= 700) return "720p"; if (h >= 470) return "480p";
+  if (h >= 340) return "360p"; if (h >= 220) return "240p"; return "144p";
+}
+function buildSources(meta) {
+  const files = meta.files || [];
+  const playable = files.filter(f => /\.(mp4|m4v|webm|ogv)$/i.test(f.name));
+  const canOgg = video.canPlayType('video/ogg; codecs="theora"');
+  const out = [];
+  for (const f of playable) {
+    if (/\.ogv$/i.test(f.name) && !canOgg) continue;
+    if (/\.webm$/i.test(f.name) && !video.canPlayType("video/webm")) continue;
+    let h = parseInt(f.height, 10);
+    if (!h) { const hint = FORMAT_HINTS.find(x => x.re.test(f.format || "")); h = hint ? hint.h : 360; }
+    const size = f.size ? (f.size / 1048576) : 0;
+    out.push({ url: `${IA}/download/${encodeURIComponent(meta.metadata.identifier)}/${f.name.split("/").map(encodeURIComponent).join("/")}`,
+      h, label: qualityLabel(h), mb: size, name: f.name, mp4: /\.(mp4|m4v)$/i.test(f.name) });
+  }
+  // One entry per label: prefer mp4, then larger file (better bitrate).
+  const best = new Map();
+  for (const s of out) {
+    const cur = best.get(s.label);
+    if (!cur || (s.mp4 && !cur.mp4) || (s.mp4 === cur.mp4 && s.mb > cur.mb)) best.set(s.label, s);
+  }
+  return [...best.values()].sort((a, b) => b.h - a.h);
+}
+function pickDefault(sources) {
+  const pref = store.get("matinee.quality", null);
+  if (pref) { const m = sources.find(s => s.label === pref); if (m) return m; }
+  const slow = navigator.connection && /(^|-)2g|3g/.test(navigator.connection.effectiveType || "");
+  const cap = slow ? 360 : (innerWidth < 700 ? 480 : 720);
+  return sources.find(s => s.h <= cap) || sources[sources.length - 1];
+}
+
+async function openFilm(doc, autoplay = false) {
+  current = { doc, sources: [], active: null };
+  const m = $("#modal");
+  m.hidden = false; document.body.style.overflow = "hidden";
+  history.pushState({ film: doc.identifier }, "", "#film-" + doc.identifier);
+  video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true;
+  $("#stageMsg").hidden = true;
+  $("#cover").hidden = false;
+  $("#cover").style.backgroundImage = `url("${thumb(doc.identifier)}")`;
+  $("#mTitle").textContent = first(doc.title);
+  $("#mMeta").innerHTML = metaLine(doc);
+  setDesc(plain(doc.description));
+  $("#mTags").innerHTML = asList(doc.subject).slice(0, 10).map(t => `<span class="tag">${esc(t)}</span>`).join("");
+  $("#mLicense").textContent = "";
+  $("#srcLink").href = `${IA}/details/${encodeURIComponent(doc.identifier)}`;
+  $("#qList").innerHTML = `<span class="source">Finding streams…</span>`;
+  $("#mClose").focus();
+
+  try {
+    const meta = await getJSON(`${IA}/metadata/${encodeURIComponent(doc.identifier)}`);
+    if (current?.doc !== doc) return;
+    const md = meta.metadata || {};
+    if (!doc.description && md.description) setDesc(plain(md.description));
+    if (!doc.subject && md.subject) $("#mTags").innerHTML = asList(md.subject).slice(0, 10).map(t => `<span class="tag">${esc(t)}</span>`).join("");
+    if (!doc.year && md.year) $("#mMeta").innerHTML = metaLine({ ...doc, year: md.year, runtime: md.runtime, creator: md.creator });
+    const lic = md.licenseurl ? `Licence: <a href="${esc(md.licenseurl)}" target="_blank" rel="noopener">${esc(md.licenseurl.replace(/^https?:\/\//, ""))}</a>` : "Public domain / no known copyright, per the Internet Archive listing.";
+    $("#mLicense").innerHTML = lic;
+    current.sources = buildSources(meta);
+    if (!current.sources.length) {
+      $("#qList").innerHTML = `<span class="source">No browser-playable file</span>`;
+      $("#cover").hidden = true;
+      $("#stageMsg").hidden = false;
+      $("#stageMsg").innerHTML = `This title has no streamable video file.<br><a href="${IA}/details/${encodeURIComponent(doc.identifier)}" target="_blank" rel="noopener">Open it on archive.org</a>`;
+      return;
+    }
+    renderQualities(pickDefault(current.sources));
+    if (autoplay) startPlayback();
+  } catch {
+    $("#qList").innerHTML = `<span class="source" style="color:var(--danger)">Couldn't load streams. Check your connection.</span>`;
+  }
+}
+function setDesc(text) {
+  const d = $("#mDesc");
+  d.textContent = text || "No description available.";
+  d.classList.add("clamped");
+  const t = $("#mDescToggle");
+  t.hidden = (text || "").length < 380;
+  t.textContent = "Read more";
+  t.onclick = () => { const c = d.classList.toggle("clamped"); t.textContent = c ? "Read more" : "Show less"; };
+}
+function renderQualities(active) {
+  current.active = active;
+  $("#qList").innerHTML = current.sources.map((s, i) =>
+    `<button class="q" data-i="${i}" aria-pressed="${s === active}">${s.label}${s.mb ? `<small>${s.mb >= 1024 ? (s.mb / 1024).toFixed(1) + " GB" : Math.round(s.mb) + " MB"}</small>` : ""}</button>`).join("");
+}
+$("#qList").addEventListener("click", e => {
+  const b = e.target.closest(".q"); if (!b || !current) return;
+  const s = current.sources[+b.dataset.i]; if (s === current.active) return;
+  store.set("matinee.quality", s.label);
+  const t = video.currentTime, playing = !video.paused;
+  renderQualities(s);
+  if (!video.hidden) { loadSource(s, t, playing); toast(`Switched to ${s.label}`); }
+});
+function loadSource(s, at = 0, play = true) {
+  video.src = s.url;
+  video.addEventListener("loadedmetadata", () => {
+    if (at) video.currentTime = at;
+    if (play) video.play().catch(() => {});
+  }, { once: true });
+}
+function startPlayback() {
+  if (!current?.active) return;
+  $("#cover").hidden = true; video.hidden = false;
+  const saved = progress()[current.doc.identifier];
+  const resume = saved && saved.d && saved.t / saved.d < 0.95 ? saved.t : 0;
+  loadSource(current.active, resume, true);
+  if (resume > 30) toast(`Resuming from ${fmt(resume)}`);
+}
+const fmt = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+$("#bigPlay").onclick = startPlayback;
+
+video.addEventListener("error", () => {
+  if (!current || video.hidden) return;
+  const idx = current.sources.indexOf(current.active);
+  const next = current.sources[idx + 1];
+  if (next) { toast(`${current.active.label} failed, trying ${next.label}`); renderQualities(next); loadSource(next, video.currentTime || 0, true); }
+  else { $("#stageMsg").hidden = false; $("#stageMsg").innerHTML = `Playback failed in this browser. <a href="${$("#srcLink").href}" target="_blank" rel="noopener">Watch on archive.org</a>`; }
+});
+let lastSave = 0;
+video.addEventListener("timeupdate", () => {
+  if (!current || Date.now() - lastSave < 5000 || !video.duration) return;
+  lastSave = Date.now();
+  const all = progress();
+  all[current.doc.identifier] = { t: video.currentTime, d: video.duration, at: Date.now(), title: first(current.doc.title), year: current.doc.year };
+  const keys = Object.keys(all); if (keys.length > 60) delete all[keys.sort((a, b) => all[a].at - all[b].at)[0]];
+  store.set("matinee.progress", all);
+});
+
+function closeModal(fromPop) {
+  if ($("#modal").hidden) return;
+  video.pause(); video.removeAttribute("src"); video.load();
+  $("#modal").hidden = true; document.body.style.overflow = "";
+  current = null;
+  if (!fromPop && history.state?.film) history.back();
+  refreshContinue();
+}
+function refreshContinue() {
+  // Rebuild only the continue-watching shelf so progress bars stay current.
+  if ($("#rows").hidden) return;
+  const firstRow = $("#rows .row h2");
+  const items = Object.entries(progress()).filter(([, v]) => v.d && v.t / v.d < 0.95).sort((a, b) => b[1].at - a[1].at).slice(0, 20);
+  let sec = firstRow && firstRow.textContent === "Continue watching" ? firstRow.closest(".row") : null;
+  if (!items.length) { sec?.remove(); return; }
+  if (!sec) { sec = document.createElement("section"); sec.className = "row"; sec.innerHTML = `<div class="row-head"><h2>Continue watching</h2></div><div class="scroller"></div>`; $("#rows").prepend(sec); }
+  const sc = sec.querySelector(".scroller"); sc.innerHTML = "";
+  items.forEach(([identifier, v]) => sc.append(card({ identifier, title: v.title, year: v.year })));
+}
+$("#mClose").onclick = () => closeModal();
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+addEventListener("popstate", () => closeModal(true));
+
+/* ======================== Boot ======================== */
+buildRows();
+const startHash = location.hash.slice(1);
+if (GENRES.some(g => g.id === startHash)) showGenre(startHash);
+else if (startHash.startsWith("film-")) {
+  history.replaceState(null, "", location.pathname);
+  const id = startHash.slice(5);
+  getJSON(`${IA}/metadata/${encodeURIComponent(id)}`).then(m => m.metadata && openFilm({ identifier: m.metadata.identifier, ...m.metadata })).catch(() => {});
+}
+</script>
+</body>
+</html>
